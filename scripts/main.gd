@@ -3,6 +3,8 @@ extends Node3D
 enum GameState { READY, PLAYING, GAME_OVER, VICTORY }
 
 const MAX_STAGE: int = 10
+const SPLASH_PARTICLES = preload("res://scenes/splash_particles.tscn")
+const PEBBLE_SCENE = preload("res://scenes/pebble.tscn")
 
 var current_stage: int = 1
 var state: GameState = GameState.READY
@@ -12,6 +14,7 @@ var _chasing_monsters: Dictionary = {}
 var _vignette_pulse: float = 0.0
 var _monsters: Array[CharacterBody3D] = []
 var _catching_monster: CharacterBody3D = null
+var _audio_prewarmed: bool = false
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var nav_region: NavigationRegion3D = $NavigationRegion3D
@@ -60,6 +63,30 @@ func _ready() -> void:
 	touch_controls.throw_pressed.connect(player.trigger_throw)
 
 	await _load_stage(1, false)
+	await _prewarm_shaders()
+
+
+func _prewarm_shaders() -> void:
+	# Render tiny particle & pebble in front of camera while StartPanel is open
+	# so WebGL/GL Compatibility compiles shaders before gameplay starts.
+	var cam := player.camera
+	var front_pos := cam.global_position - cam.global_basis.z * 2.5
+
+	var particles := SPLASH_PARTICLES.instantiate() as CPUParticles3D
+	add_child(particles)
+	particles.global_position = front_pos
+	particles.scale = Vector3(0.01, 0.01, 0.01)
+
+	var pebble := PEBBLE_SCENE.instantiate() as RigidBody3D
+	pebble.freeze = true
+	add_child(pebble)
+	pebble.global_position = front_pos
+	pebble.scale = Vector3(0.01, 0.01, 0.01)
+
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(pebble):
+		pebble.queue_free()
 
 
 func _load_stage(stage_num: int, auto_start: bool) -> void:
@@ -169,6 +196,9 @@ func _start_game() -> void:
 			m.set_active(true)
 	if not ambient_audio.playing:
 		ambient_audio.play()
+	if not _audio_prewarmed:
+		_audio_prewarmed = true
+		player.prewarm_audio()
 
 
 func _on_next_stage_pressed() -> void:

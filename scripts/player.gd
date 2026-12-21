@@ -33,6 +33,20 @@ func _ready() -> void:
 	pebbles_changed.emit(pebble_count)
 
 
+func prewarm_audio() -> void:
+	var orig_foot := footstep_audio.volume_db
+	var orig_splash := splash_audio.volume_db
+	footstep_audio.volume_db = -80.0
+	splash_audio.volume_db = -80.0
+	footstep_audio.play()
+	splash_audio.play()
+	await get_tree().process_frame
+	footstep_audio.stop()
+	splash_audio.stop()
+	footstep_audio.volume_db = orig_foot
+	splash_audio.volume_db = orig_splash
+
+
 func set_controls_enabled(enabled: bool) -> void:
 	controls_enabled = enabled
 	touch_move_vector = Vector2.ZERO
