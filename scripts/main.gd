@@ -69,8 +69,10 @@ func _ready() -> void:
 func _prewarm_shaders() -> void:
 	# Render tiny particle & pebble in front of camera while StartPanel is open
 	# so WebGL/GL Compatibility compiles shaders before gameplay starts.
-	var cam := player.camera
-	var front_pos := cam.global_position - cam.global_basis.z * 2.5
+	var cam: Camera3D = player.get_node("Head/Camera3D") as Camera3D
+	if not cam:
+		return
+	var front_pos: Vector3 = cam.global_position - cam.global_basis.z * 2.5
 
 	var particles := SPLASH_PARTICLES.instantiate() as CPUParticles3D
 	add_child(particles)
