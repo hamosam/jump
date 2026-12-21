@@ -1,0 +1,28 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/moving_tile.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/textures/tile_beige_albedo.png" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://assets/textures/tile_beige_normal.png" id="3_normal"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tile"]
+albedo_texture = ExtResource("2_albedo")
+normal_enabled = true
+normal_texture = ExtResource("3_normal")
+roughness = 0.35
+uv1_triplanar = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_move"]
+material = SubResource("StandardMaterial3D_tile")
+size = Vector3(2.8, 0.5, 2.8)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_move"]
+size = Vector3(2.8, 0.5, 2.8)
+
+[node name="MovingTile" type="AnimatableBody3D"]
+script = ExtResource("1_script")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_move")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_move")

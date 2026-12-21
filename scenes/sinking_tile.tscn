@@ -1,0 +1,39 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/sinking_tile.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/textures/tile_warning_albedo.png" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://assets/textures/tile_beige_normal.png" id="3_normal"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_warn"]
+albedo_texture = ExtResource("2_albedo")
+normal_enabled = true
+normal_texture = ExtResource("3_normal")
+roughness = 0.45
+uv1_triplanar = true
+uv1_world_triplanar = true
+
+[sub_resource type="BoxMesh" id="BoxMesh_tile"]
+material = SubResource("StandardMaterial3D_warn")
+size = Vector3(2.4, 0.5, 2.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_tile"]
+size = Vector3(2.4, 0.5, 2.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_trigger"]
+size = Vector3(2.2, 0.35, 2.2)
+
+[node name="SinkingTile" type="AnimatableBody3D"]
+sync_to_physics = false
+script = ExtResource("1_script")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_tile")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_tile")
+
+[node name="TriggerArea" type="Area3D" parent="."]
+position = Vector3(0, 0.35, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="TriggerArea"]
+shape = SubResource("BoxShape3D_trigger")

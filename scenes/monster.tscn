@@ -1,0 +1,36 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/monster.gd" id="1_script"]
+[ext_resource type="AudioStream" path="res://assets/audio/monster_alert.wav" id="2_alert"]
+[ext_resource type="PackedScene" path="res://assets/models/otter_monster.glb" id="3_otter"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.5
+height = 2.2
+
+[node name="Monster" type="CharacterBody3D" groups=["monster", "sound_listeners"]]
+script = ExtResource("1_script")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
+path_desired_distance = 0.9
+target_desired_distance = 0.9
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="OtterModel" parent="VisualRoot" instance=ExtResource("3_otter")]
+transform = Transform3D(2.1, 0, 0, 0, 2.1, 0, 0, 0, 2.1, 0, 0, 0)
+
+[node name="EerieLight" type="OmniLight3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.9, 0.5)
+light_color = Color(1, 0.22, 0.22, 1)
+light_energy = 1.6
+omni_range = 8.5
+
+[node name="AlertAudio" type="AudioStreamPlayer3D" parent="."]
+stream = ExtResource("2_alert")
+volume_db = 4.0
+max_distance = 55.0
