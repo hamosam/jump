@@ -501,8 +501,11 @@ horizontal_alignment = 1
 custom_minimum_size = Vector2(240, 54)
 layout_mode = 2
 size_flags_horizontal = 4
+action_mode = 0
 theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn")
 text = "게임 시작 (STAGE 1)"
 
 [node name="EndPanel" type="PanelContainer" parent="CanvasLayer"]
@@ -545,13 +548,17 @@ visible = false
 custom_minimum_size = Vector2(230, 48)
 layout_mode = 2
 size_flags_horizontal = 4
+action_mode = 0
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn")
 text = "다음 스테이지"
 
 [node name="RetryButton" type="Button" parent="CanvasLayer/EndPanel/VBox"]
 custom_minimum_size = Vector2(230, 48)
 layout_mode = 2
 size_flags_horizontal = 4
+action_mode = 0
 theme_override_font_sizes/font_size = 20
 text = "다시하기"
