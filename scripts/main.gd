@@ -12,7 +12,7 @@ var time_limit: float = 120.0
 var time_left: float = 120.0
 var _chasing_monsters: Dictionary = {}
 var _vignette_pulse: float = 0.0
-var _monsters: Array[CharacterBody3D] = []
+var _monsters: Array = []
 var _catching_monster: CharacterBody3D = null
 var _audio_prewarmed: bool = false
 
@@ -142,8 +142,8 @@ func _load_stage(stage_num: int, auto_start: bool) -> void:
 	if nav_region and nav_region.navigation_mesh:
 		for child in nav_region.get_children():
 			child.add_to_group("nav_geo")
-		nav_region.navigation_mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
-		nav_region.navigation_mesh.geometry_source_group_name = &"nav_geo"
+		nav_region.navigation_mesh.source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
+		nav_region.navigation_mesh.source_geometry_group_name = &"nav_geo"
 		nav_region.bake_navigation_mesh(false)
 
 	if auto_start:

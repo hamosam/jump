@@ -159,7 +159,7 @@ static func build_stage(
 
 	# Spawn Monsters
 	var m_count: int = cfg.monster_count
-	var spawned_monsters: Array[CharacterBody3D] = []
+	var spawned_monsters: Array = []
 	for m_idx in range(m_count):
 		var m := MONSTER_SCENE.instantiate() as CharacterBody3D
 		monsters_root.add_child(m)
