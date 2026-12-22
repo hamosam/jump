@@ -3,6 +3,7 @@ extends Node3D
 enum GameState { READY, PLAYING, GAME_OVER, VICTORY }
 
 const MAX_STAGE: int = 10
+const FOLLOWER_PASSWORD: String = "6472"
 const SPLASH_PARTICLES = preload("res://scenes/splash_particles.tscn")
 const PEBBLE_SCENE = preload("res://scenes/pebble.tscn")
 
@@ -18,6 +19,7 @@ var _catching_monster: CharacterBody3D = null
 var _audio_prewarmed: bool = false
 var _follower_unlocked: bool = false
 var _pending_map_mode: int = StageGenerator.MapMode.POOLROOMS
+var _pw_buffer: String = ""
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var dir_light: DirectionalLight3D = $DirectionalLight3D
@@ -55,7 +57,8 @@ var _pending_map_mode: int = StageGenerator.MapMode.POOLROOMS
 @onready var map_dark_btn: Button = $CanvasLayer/StartPanel/VBox/MapSelector/MapDarkBtn
 @onready var map_desc_label: Label = $CanvasLayer/StartPanel/VBox/MapDescLabel
 @onready var pw_panel: PanelContainer = $CanvasLayer/PasswordPanel
-@onready var pw_input: LineEdit = $CanvasLayer/PasswordPanel/VBox/PwInput
+@onready var pw_display: Label = $CanvasLayer/PasswordPanel/VBox/PwDisplayBox/PwDisplay
+@onready var pw_keypad: GridContainer = $CanvasLayer/PasswordPanel/VBox/PwKeypad
 @onready var pw_error: Label = $CanvasLayer/PasswordPanel/VBox/PwError
 @onready var pw_confirm_btn: Button = $CanvasLayer/PasswordPanel/VBox/PwButtons/PwConfirmBtn
 @onready var pw_cancel_btn: Button = $CanvasLayer/PasswordPanel/VBox/PwButtons/PwCancelBtn
@@ -82,7 +85,21 @@ func _ready() -> void:
 	map_dark_btn.pressed.connect(_on_map_selected.bind(StageGenerator.MapMode.DARK_FLASHLIGHT))
 	pw_confirm_btn.pressed.connect(_on_pw_confirm)
 	pw_cancel_btn.pressed.connect(_on_pw_cancel)
-	pw_input.text_submitted.connect(func(_t: String): _on_pw_confirm())
+	pw_confirm_btn.focus_mode = Control.FOCUS_NONE
+	pw_cancel_btn.focus_mode = Control.FOCUS_NONE
+	for child in pw_keypad.get_children():
+		if child is Button:
+			child.focus_mode = Control.FOCUS_NONE
+	for digit in range(10):
+		var key_btn: Button = pw_keypad.get_node("Key%d" % digit) as Button
+		if key_btn:
+			key_btn.pressed.connect(_pw_append_digit.bind(str(digit)))
+	var clear_btn: Button = pw_keypad.get_node("KeyClear") as Button
+	if clear_btn:
+		clear_btn.pressed.connect(_pw_clear)
+	var back_btn: Button = pw_keypad.get_node("KeyBack") as Button
+	if back_btn:
+		back_btn.pressed.connect(_pw_backspace)
 	touch_controls.look_dragged.connect(player.apply_touch_look)
 	touch_controls.jump_pressed.connect(player.trigger_jump)
 	touch_controls.throw_pressed.connect(player.trigger_throw)
@@ -108,10 +125,10 @@ func _save_unlock_state() -> void:
 func _on_map_selected(mode: int) -> void:
 	if mode != StageGenerator.MapMode.POOLROOMS and not _follower_unlocked:
 		_pending_map_mode = mode
-		pw_input.text = ""
+		_pw_buffer = ""
+		_update_pw_display()
 		pw_error.visible = false
 		pw_panel.visible = true
-		pw_input.grab_focus()
 		return
 	if current_map_mode == mode:
 		return
@@ -120,9 +137,40 @@ func _on_map_selected(mode: int) -> void:
 	await _load_stage(1, false)
 
 
+func _pw_append_digit(digit: String) -> void:
+	if _pw_buffer.length() >= FOLLOWER_PASSWORD.length():
+		return
+	_pw_buffer += digit
+	pw_error.visible = false
+	_update_pw_display()
+
+
+func _pw_backspace() -> void:
+	if _pw_buffer.is_empty():
+		return
+	_pw_buffer = _pw_buffer.substr(0, _pw_buffer.length() - 1)
+	pw_error.visible = false
+	_update_pw_display()
+
+
+func _pw_clear() -> void:
+	_pw_buffer = ""
+	pw_error.visible = false
+	_update_pw_display()
+
+
+func _update_pw_display() -> void:
+	var slots: Array[String] = []
+	for i in range(FOLLOWER_PASSWORD.length()):
+		if i < _pw_buffer.length():
+			slots.append(_pw_buffer.substr(i, 1))
+		else:
+			slots.append("_")
+	pw_display.text = "  ".join(slots)
+
+
 func _on_pw_confirm() -> void:
-	var raw: String = pw_input.text.strip_edges().replace(" ", "").to_lower()
-	if raw == "수달미워하지마" or raw == "tnekfaldnjgkwlak":
+	if _pw_buffer == FOLLOWER_PASSWORD:
 		_follower_unlocked = true
 		_save_unlock_state()
 		pw_panel.visible = false
@@ -132,6 +180,8 @@ func _on_pw_confirm() -> void:
 		await _load_stage(1, false)
 	else:
 		pw_error.visible = true
+		_pw_buffer = ""
+		_update_pw_display()
 
 
 func _on_pw_cancel() -> void:
@@ -267,6 +317,33 @@ func _load_stage(stage_num: int, auto_start: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if pw_panel.visible and event is InputEventKey and event.pressed and not event.echo:
+		var kc: int = event.keycode
+		if kc >= KEY_0 and kc <= KEY_9:
+			_pw_append_digit(str(kc - KEY_0))
+			get_viewport().set_input_as_handled()
+			return
+		elif kc >= KEY_KP_0 and kc <= KEY_KP_9:
+			_pw_append_digit(str(kc - KEY_KP_0))
+			get_viewport().set_input_as_handled()
+			return
+		elif kc == KEY_BACKSPACE:
+			_pw_backspace()
+			get_viewport().set_input_as_handled()
+			return
+		elif kc == KEY_DELETE:
+			_pw_clear()
+			get_viewport().set_input_as_handled()
+			return
+		elif kc == KEY_ENTER or kc == KEY_KP_ENTER:
+			_on_pw_confirm()
+			get_viewport().set_input_as_handled()
+			return
+		elif kc == KEY_ESCAPE:
+			_on_pw_cancel()
+			get_viewport().set_input_as_handled()
+			return
+
 	if state == GameState.PLAYING and event.is_action_pressed("ui_cancel"):
 		if Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
