@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 signal pebbles_changed(count: int)
+signal battery_changed(percent: float)
 
 const PEBBLE_SCENE = preload("res://scenes/pebble.tscn")
 const SPLASH_PARTICLES = preload("res://scenes/splash_particles.tscn")
@@ -12,9 +13,14 @@ const SPLASH_PARTICLES = preload("res://scenes/splash_particles.tscn")
 @export var gravity: float = 19.0
 @export var mouse_sensitivity: float = 0.0022
 @export var water_level: float = 0.05
+@export var battery_drain_per_sec: float = 2.8
 
 var pebble_count: int = 5
 var controls_enabled: bool = false
+var ice_mode: bool = false
+var flashlight_active: bool = false
+var battery: float = 100.0
+var _flicker_time: float = 0.0
 var touch_move_vector: Vector2 = Vector2.ZERO
 var _knockback_active: bool = false
 var _shake_intensity: float = 0.0
@@ -26,11 +32,22 @@ var _step_cooldown: float = 0.0
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
+@onready var flashlight: SpotLight3D = $Head/Camera3D/Flashlight
 @onready var footstep_audio: AudioStreamPlayer = $FootstepAudio
 @onready var splash_audio: AudioStreamPlayer = $SplashAudio
 
 func _ready() -> void:
 	pebbles_changed.emit(pebble_count)
+
+
+func set_flashlight_enabled(enabled: bool) -> void:
+	flashlight_active = enabled
+	battery = 100.0
+	_flicker_time = 0.0
+	if flashlight:
+		flashlight.visible = enabled
+		flashlight.light_energy = 3.2
+	battery_changed.emit(battery)
 
 
 func prewarm_audio() -> void:
@@ -78,6 +95,9 @@ func trigger_throw() -> void:
 func add_pebbles(amount: int) -> void:
 	pebble_count += amount
 	pebbles_changed.emit(pebble_count)
+	if flashlight_active:
+		battery = minf(100.0, battery + 35.0)
+		battery_changed.emit(battery)
 
 
 func reset_for_stage(pebbles: int) -> void:
@@ -170,6 +190,21 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 
+	# Flashlight battery drain & low-battery flicker
+	if flashlight_active and flashlight:
+		battery = maxf(0.0, battery - battery_drain_per_sec * delta)
+		battery_changed.emit(battery)
+		if battery <= 0.0:
+			flashlight.visible = false
+		elif battery <= 25.0:
+			_flicker_time += delta * 26.0
+			var sputter: float = sin(_flicker_time) * sin(_flicker_time * 2.3)
+			flashlight.visible = sputter > -0.35
+			flashlight.light_energy = lerpf(1.2, 3.0, battery / 25.0)
+		else:
+			flashlight.visible = true
+			flashlight.light_energy = 3.2
+
 	# Gravity
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -196,14 +231,18 @@ func _physics_process(delta: float) -> void:
 	if _in_water:
 		target_speed = water_speed
 	elif Input.is_action_pressed("sprint") or touch_move_vector.length() > 0.82:
-		target_speed = sprint_speed
+		target_speed = sprint_speed + (0.6 if ice_mode else 0.0)
+
+	var on_ice := ice_mode and not _in_water
+	var accel := 11.5 if on_ice else 45.0
+	var decel := 2.8 if on_ice else 35.0
 
 	if direction != Vector3.ZERO:
-		velocity.x = move_toward(velocity.x, direction.x * target_speed, 45.0 * delta)
-		velocity.z = move_toward(velocity.z, direction.z * target_speed, 45.0 * delta)
+		velocity.x = move_toward(velocity.x, direction.x * target_speed, accel * delta)
+		velocity.z = move_toward(velocity.z, direction.z * target_speed, accel * delta)
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, 35.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 35.0 * delta)
+		velocity.x = move_toward(velocity.x, 0.0, decel * delta)
+		velocity.z = move_toward(velocity.z, 0.0, decel * delta)
 
 	move_and_slide()
 

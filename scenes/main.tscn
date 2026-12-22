@@ -113,6 +113,15 @@ corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sidebar"]
+content_margin_left = 32.0
+content_margin_top = 28.0
+content_margin_right = 32.0
+content_margin_bottom = 24.0
+bg_color = Color(0.04, 0.09, 0.09, 0.86)
+border_width_right = 3
+border_color = Color(0.28, 0.82, 0.66, 0.75)
+
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
@@ -319,6 +328,24 @@ theme_override_font_sizes/font_size = 32
 text = "(쫓아옴!)"
 horizontal_alignment = 1
 
+[node name="BatteryLabel" type="Label" parent="CanvasLayer/HUD"]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -120.0
+offset_top = 80.0
+offset_right = 120.0
+offset_bottom = 108.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 0.72, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 19
+text = "배터리 100%"
+horizontal_alignment = 1
+
 [node name="Hotbar" type="PanelContainer" parent="CanvasLayer/HUD"]
 layout_mode = 1
 anchors_preset = 7
@@ -451,22 +478,15 @@ color = Color(0, 0, 0, 1)
 
 [node name="StartPanel" type="PanelContainer" parent="CanvasLayer"]
 layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -280.0
-offset_top = -205.0
-offset_right = 280.0
-offset_bottom = 205.0
-grow_horizontal = 2
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_right = 430.0
 grow_vertical = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxFlat_sidebar")
 
 [node name="VBox" type="VBoxContainer" parent="CanvasLayer/StartPanel"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="Title" type="Label" parent="CanvasLayer/StartPanel/VBox"]
@@ -474,46 +494,150 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 1, 0.9, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 46
+theme_override_font_sizes/font_size = 44
 text = "DONT SPLASH"
-horizontal_alignment = 1
 
 [node name="SubTitle" type="Label" parent="CanvasLayer/StartPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.45, 0.45, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.48, 0.48, 1)
+theme_override_font_sizes/font_size = 16
 text = "수달 괴물을 피해 풀룸을 탈출하세요!"
-horizontal_alignment = 1
+
+[node name="MapHeader" type="Label" parent="CanvasLayer/StartPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.85, 0.8, 0.9)
+theme_override_font_sizes/font_size = 14
+text = "맵 선택"
+
+[node name="MapSelector" type="VBoxContainer" parent="CanvasLayer/StartPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MapPoolBtn" type="Button" parent="CanvasLayer/StartPanel/VBox/MapSelector"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+action_mode = 0
+theme_override_font_sizes/font_size = 16
+text = "기본 풀룸 (무료 개방)"
+alignment = 0
+
+[node name="MapIceBtn" type="Button" parent="CanvasLayer/StartPanel/VBox/MapSelector"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+action_mode = 0
+theme_override_font_sizes/font_size = 16
+text = "[잠김] 얼음 맵 (팔로워 전용)"
+alignment = 0
+
+[node name="MapDarkBtn" type="Button" parent="CanvasLayer/StartPanel/VBox/MapSelector"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+action_mode = 0
+theme_override_font_sizes/font_size = 16
+text = "[잠김] 정전 손전등 (팔로워 전용)"
+alignment = 0
+
+[node name="MapDescLabel" type="Label" parent="CanvasLayer/StartPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "[기본 풀룸] 물에 빠지지 말고 돌멩이로 수달을 유인해 탈출하세요!"
+autowrap_mode = 2
 
 [node name="Desc" type="Label" parent="CanvasLayer/StartPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.9, 0.95, 0.93, 1)
-theme_override_font_sizes/font_size = 15
-text = "1. 물에 빠지면 소리가 나고 수달 괴물이 달려옵니다!
-2. 돌멩이를 물에 던져 괴물의 시선을 돌리세요.
-3. STAGE 10 클리어 시 무한모드가 열립니다!
-
-[PC] WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 던지기
-[태블릿/모바일] 왼쪽 조이스틱 · 오른쪽 드래그 시점 · 점프/돌 버튼"
-horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.82, 0.88, 0.86, 0.9)
+theme_override_font_sizes/font_size = 12
+text = "PC: WASD 이동 · Shift 달리기 · Space 점프 · 좌클릭 던지기
+태블릿/모바일: 왼쪽 조이스틱 · 오른쪽 드래그 · 점프/돌 버튼"
+autowrap_mode = 2
 
 [node name="StartButton" type="Button" parent="CanvasLayer/StartPanel/VBox"]
-custom_minimum_size = Vector2(240, 54)
+custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
-size_flags_horizontal = 4
 action_mode = 0
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 21
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn")
-text = "게임 시작 (STAGE 1)"
+text = "게임 시작 (기본 풀룸)"
 
 [node name="VersionLabel" type="Label" parent="CanvasLayer/StartPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.78, 0.74, 0.8)
-theme_override_font_sizes/font_size = 13
-text = "v1.0.3"
+theme_override_colors/font_color = Color(0.65, 0.8, 0.76, 0.85)
+theme_override_font_sizes/font_size = 12
+text = "제작: 하모쌤  |  원작: 코리(KORY)  |  v1.2.0"
+
+[node name="PasswordPanel" type="PanelContainer" parent="CanvasLayer"]
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -210.0
+offset_top = -125.0
+offset_right = 210.0
+offset_bottom = 125.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="CanvasLayer/PasswordPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="PwTitle" type="Label" parent="CanvasLayer/PasswordPanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 1, 0.9, 1)
+theme_override_font_sizes/font_size = 22
+text = "팔로워 전용 보너스 맵"
 horizontal_alignment = 1
+
+[node name="PwHint" type="Label" parent="CanvasLayer/PasswordPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "비밀번호를 입력하세요 (한글 / 영타 모두 가능)"
+horizontal_alignment = 1
+
+[node name="PwInput" type="LineEdit" parent="CanvasLayer/PasswordPanel/VBox"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+placeholder_text = "비밀번호 입력..."
+alignment = 1
+
+[node name="PwError" type="Label" parent="CanvasLayer/PasswordPanel/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.35, 1)
+theme_override_font_sizes/font_size = 13
+text = "비밀번호가 일치하지 않습니다!"
+horizontal_alignment = 1
+
+[node name="PwButtons" type="HBoxContainer" parent="CanvasLayer/PasswordPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="PwConfirmBtn" type="Button" parent="CanvasLayer/PasswordPanel/VBox/PwButtons"]
+custom_minimum_size = Vector2(140, 42)
+layout_mode = 2
+action_mode = 0
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn")
+text = "해금하기"
+
+[node name="PwCancelBtn" type="Button" parent="CanvasLayer/PasswordPanel/VBox/PwButtons"]
+custom_minimum_size = Vector2(110, 42)
+layout_mode = 2
+action_mode = 0
+theme_override_font_sizes/font_size = 16
+text = "닫기"
 
 [node name="EndPanel" type="PanelContainer" parent="CanvasLayer"]
 visible = false
@@ -524,16 +648,16 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -240.0
-offset_top = -155.0
+offset_top = -180.0
 offset_right = 240.0
-offset_bottom = 155.0
+offset_bottom = 180.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="VBox" type="VBoxContainer" parent="CanvasLayer/EndPanel"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="EndTitle" type="Label" parent="CanvasLayer/EndPanel/VBox"]
@@ -552,7 +676,7 @@ horizontal_alignment = 1
 
 [node name="NextButton" type="Button" parent="CanvasLayer/EndPanel/VBox"]
 visible = false
-custom_minimum_size = Vector2(230, 48)
+custom_minimum_size = Vector2(230, 46)
 layout_mode = 2
 size_flags_horizontal = 4
 action_mode = 0
@@ -563,9 +687,17 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn")
 text = "다음 스테이지"
 
 [node name="RetryButton" type="Button" parent="CanvasLayer/EndPanel/VBox"]
-custom_minimum_size = Vector2(230, 48)
+custom_minimum_size = Vector2(230, 46)
 layout_mode = 2
 size_flags_horizontal = 4
 action_mode = 0
 theme_override_font_sizes/font_size = 20
 text = "다시하기"
+
+[node name="MenuButton" type="Button" parent="CanvasLayer/EndPanel/VBox"]
+custom_minimum_size = Vector2(230, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+action_mode = 0
+theme_override_font_sizes/font_size = 17
+text = "맵 선택으로"

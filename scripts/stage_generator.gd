@@ -1,12 +1,15 @@
 class_name StageGenerator
 extends RefCounted
 
+enum MapMode { POOLROOMS, ICE_SLIDE, DARK_FLASHLIGHT }
+
 const SINKING_TILE_SCENE = preload("res://scenes/sinking_tile.tscn")
 const MOVING_TILE_SCENE = preload("res://scenes/moving_tile.tscn")
 const PEBBLE_PICKUP_SCENE = preload("res://scenes/pebble_pickup.tscn")
 const MONSTER_SCENE = preload("res://scenes/monster.tscn")
 
 const TILE_ALBEDO = preload("res://assets/textures/tile_beige_albedo.png")
+const TILE_ICE_ALBEDO = preload("res://assets/textures/tile_ice_albedo.png")
 const TILE_NORMAL = preload("res://assets/textures/tile_beige_normal.png")
 
 static func get_stage_config(stage: int) -> Dictionary:
@@ -31,6 +34,7 @@ static func get_stage_config(stage: int) -> Dictionary:
 			"chase_speed": lerpf(12.0, 16.5, (s - 1) / 9.0),
 			"starting_pebbles": 6 if s <= 3 else (5 if s <= 7 else 4),
 			"pillar_count": 4 + int(s * 0.6),
+			"battery_drain": lerpf(2.4, 4.6, (s - 1) / 9.0),
 		}
 
 	# Endless Mode (Stage 11+)
@@ -54,17 +58,22 @@ static func get_stage_config(stage: int) -> Dictionary:
 		"chase_speed": minf(20.0, 16.5 + extra * 0.35),
 		"starting_pebbles": 3 if s >= 15 else 4,
 		"pillar_count": 10,
+		"battery_drain": minf(6.2, 4.6 + extra * 0.25),
 	}
 
 
 static func build_stage(
 	stage: int,
+	map_mode: int,
 	platforms_root: Node3D,
 	pickups_root: Node3D,
 	pillars_root: Node3D,
 	monsters_root: Node3D,
 	exit_area: Area3D,
-	world_env: WorldEnvironment
+	world_env: WorldEnvironment,
+	water_surface: MeshInstance3D,
+	dir_light: DirectionalLight3D,
+	room_floor_mesh: MeshInstance3D
 ) -> Dictionary:
 	var cfg := get_stage_config(stage)
 	_clear_children(platforms_root)
@@ -72,19 +81,16 @@ static func build_stage(
 	_clear_children(pillars_root)
 	_clear_children(monsters_root)
 
-	if world_env and world_env.environment:
-		world_env.environment.fog_density = cfg.fog_density
-
 	var tile_mat := StandardMaterial3D.new()
-	tile_mat.albedo_texture = TILE_ALBEDO
 	tile_mat.normal_enabled = true
 	tile_mat.normal_texture = TILE_NORMAL
-	tile_mat.roughness = 0.35
 	tile_mat.uv1_triplanar = true
 	tile_mat.uv1_world_triplanar = true
 
+	_apply_map_theme(map_mode, cfg.fog_density, tile_mat, world_env, water_surface, dir_light, room_floor_mesh)
+
 	var rng := RandomNumberGenerator.new()
-	rng.seed = stage * 7919 + 123
+	rng.seed = stage * 7919 + map_mode * 313 + 123
 
 	# Start platform
 	_create_static_tile(platforms_root, Vector3(0.0, -0.2, 4.0), Vector3(6.5, 1.4, 5.5), tile_mat)
@@ -172,10 +178,93 @@ static func build_stage(
 		m.chase_speed = cfg.chase_speed
 		m.patrol_bounds_min = Vector2(-8.8, exit_z + 3.0)
 		m.patrol_bounds_max = Vector2(8.8, -3.0)
+		if map_mode == MapMode.DARK_FLASHLIGHT:
+			var eerie := m.get_node_or_null("VisualRoot/EerieLight") as OmniLight3D
+			if eerie:
+				eerie.light_energy = 0.0
 		spawned_monsters.append(m)
 
 	cfg["monsters"] = spawned_monsters
 	return cfg
+
+
+static func _apply_map_theme(
+	map_mode: int,
+	fog_density: float,
+	tile_mat: StandardMaterial3D,
+	world_env: WorldEnvironment,
+	water_surface: MeshInstance3D,
+	dir_light: DirectionalLight3D,
+	room_floor_mesh: MeshInstance3D
+) -> void:
+	var env: Environment = world_env.environment if world_env else null
+	var water_mat: ShaderMaterial = null
+	if water_surface and water_surface.mesh:
+		water_mat = water_surface.mesh.surface_get_material(0) as ShaderMaterial
+	var room_mat: StandardMaterial3D = null
+	if room_floor_mesh and room_floor_mesh.mesh:
+		room_mat = room_floor_mesh.mesh.surface_get_material(0) as StandardMaterial3D
+
+	if map_mode == MapMode.ICE_SLIDE:
+		tile_mat.albedo_texture = TILE_ICE_ALBEDO
+		tile_mat.albedo_color = Color(0.92, 0.98, 1.0, 1.0)
+		tile_mat.roughness = 0.08
+		if room_mat:
+			room_mat.albedo_texture = TILE_ICE_ALBEDO
+			room_mat.albedo_color = Color(0.92, 0.98, 1.0, 1.0)
+			room_mat.roughness = 0.12
+		if water_mat:
+			water_mat.set_shader_parameter("shallow_color", Color(0.24, 0.68, 0.88, 0.84))
+			water_mat.set_shader_parameter("deep_color", Color(0.06, 0.22, 0.44, 0.95))
+		if env:
+			env.background_color = Color(0.66, 0.82, 0.94, 1.0)
+			env.ambient_light_color = Color(0.65, 0.80, 0.95, 1.0)
+			env.ambient_light_energy = 0.9
+			env.fog_light_color = Color(0.72, 0.86, 0.96, 1.0)
+			env.fog_density = fog_density
+		if dir_light:
+			dir_light.light_color = Color(0.88, 0.95, 1.0, 1.0)
+			dir_light.light_energy = 1.2
+	elif map_mode == MapMode.DARK_FLASHLIGHT:
+		tile_mat.albedo_texture = TILE_ALBEDO
+		tile_mat.albedo_color = Color(0.65, 0.70, 0.68, 1.0)
+		tile_mat.roughness = 0.42
+		if room_mat:
+			room_mat.albedo_texture = TILE_ALBEDO
+			room_mat.albedo_color = Color(0.65, 0.70, 0.68, 1.0)
+			room_mat.roughness = 0.42
+		if water_mat:
+			water_mat.set_shader_parameter("shallow_color", Color(0.04, 0.14, 0.12, 0.92))
+			water_mat.set_shader_parameter("deep_color", Color(0.01, 0.04, 0.04, 0.98))
+		if env:
+			env.background_color = Color(0.01, 0.02, 0.02, 1.0)
+			env.ambient_light_color = Color(0.12, 0.16, 0.15, 1.0)
+			env.ambient_light_energy = 0.14
+			env.fog_light_color = Color(0.02, 0.04, 0.04, 1.0)
+			env.fog_density = minf(fog_density + 0.015, 0.075)
+		if dir_light:
+			dir_light.light_color = Color(0.4, 0.5, 0.55, 1.0)
+			dir_light.light_energy = 0.06
+	else:
+		tile_mat.albedo_texture = TILE_ALBEDO
+		tile_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+		tile_mat.roughness = 0.35
+		if room_mat:
+			room_mat.albedo_texture = TILE_ALBEDO
+			room_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+			room_mat.roughness = 0.35
+		if water_mat:
+			water_mat.set_shader_parameter("shallow_color", Color(0.18, 0.56, 0.43, 0.84))
+			water_mat.set_shader_parameter("deep_color", Color(0.06, 0.25, 0.20, 0.94))
+		if env:
+			env.background_color = Color(0.68, 0.72, 0.62, 1.0)
+			env.ambient_light_color = Color(0.65, 0.70, 0.60, 1.0)
+			env.ambient_light_energy = 0.8
+			env.fog_light_color = Color(0.72, 0.76, 0.64, 1.0)
+			env.fog_density = fog_density
+		if dir_light:
+			dir_light.light_color = Color(0.95, 0.96, 0.88, 1.0)
+			dir_light.light_energy = 1.1
 
 
 static func _clear_children(node: Node) -> void:

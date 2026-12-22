@@ -7,6 +7,7 @@ const SPLASH_PARTICLES = preload("res://scenes/splash_particles.tscn")
 const PEBBLE_SCENE = preload("res://scenes/pebble.tscn")
 
 var current_stage: int = 1
+var current_map_mode: int = StageGenerator.MapMode.POOLROOMS
 var state: GameState = GameState.READY
 var time_limit: float = 120.0
 var time_left: float = 120.0
@@ -15,9 +16,14 @@ var _vignette_pulse: float = 0.0
 var _monsters: Array = []
 var _catching_monster: CharacterBody3D = null
 var _audio_prewarmed: bool = false
+var _follower_unlocked: bool = false
+var _pending_map_mode: int = StageGenerator.MapMode.POOLROOMS
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
+@onready var dir_light: DirectionalLight3D = $DirectionalLight3D
 @onready var nav_region: NavigationRegion3D = $NavigationRegion3D
+@onready var room_floor_mesh: MeshInstance3D = $NavigationRegion3D/PoolFloor/MeshInstance3D
+@onready var water_surface: MeshInstance3D = $WaterSurface
 @onready var pillars_root: Node3D = $Pillars
 @onready var platforms_root: Node3D = $Platforms
 @onready var pickups_root: Node3D = $Pickups
@@ -32,6 +38,7 @@ var _audio_prewarmed: bool = false
 # HUD
 @onready var stage_label: Label = $CanvasLayer/HUD/StageLabel
 @onready var timer_label: Label = $CanvasLayer/HUD/TimerLabel
+@onready var battery_label: Label = $CanvasLayer/HUD/BatteryLabel
 @onready var pebble_count_label: Label = $CanvasLayer/HUD/Hotbar/PebbleCountLabel
 @onready var chase_label: Label = $CanvasLayer/HUD/ChaseLabel
 @onready var danger_vignette: ColorRect = $CanvasLayer/HUD/DangerVignette
@@ -43,27 +50,117 @@ var _audio_prewarmed: bool = false
 
 # Overlays
 @onready var start_panel: PanelContainer = $CanvasLayer/StartPanel
+@onready var map_pool_btn: Button = $CanvasLayer/StartPanel/VBox/MapSelector/MapPoolBtn
+@onready var map_ice_btn: Button = $CanvasLayer/StartPanel/VBox/MapSelector/MapIceBtn
+@onready var map_dark_btn: Button = $CanvasLayer/StartPanel/VBox/MapSelector/MapDarkBtn
+@onready var map_desc_label: Label = $CanvasLayer/StartPanel/VBox/MapDescLabel
+@onready var pw_panel: PanelContainer = $CanvasLayer/PasswordPanel
+@onready var pw_input: LineEdit = $CanvasLayer/PasswordPanel/VBox/PwInput
+@onready var pw_error: Label = $CanvasLayer/PasswordPanel/VBox/PwError
+@onready var pw_confirm_btn: Button = $CanvasLayer/PasswordPanel/VBox/PwButtons/PwConfirmBtn
+@onready var pw_cancel_btn: Button = $CanvasLayer/PasswordPanel/VBox/PwButtons/PwCancelBtn
 @onready var end_panel: PanelContainer = $CanvasLayer/EndPanel
 @onready var end_title: Label = $CanvasLayer/EndPanel/VBox/EndTitle
 @onready var end_desc: Label = $CanvasLayer/EndPanel/VBox/EndDesc
 @onready var start_button: Button = $CanvasLayer/StartPanel/VBox/StartButton
 @onready var next_button: Button = $CanvasLayer/EndPanel/VBox/NextButton
 @onready var retry_button: Button = $CanvasLayer/EndPanel/VBox/RetryButton
+@onready var menu_button: Button = $CanvasLayer/EndPanel/VBox/MenuButton
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	player.pebbles_changed.connect(_on_pebbles_changed)
+	player.battery_changed.connect(_on_battery_changed)
 	water_area.body_entered.connect(_on_water_area_body_entered)
 	exit_area.body_entered.connect(_on_exit_area_body_entered)
 	start_button.pressed.connect(_start_game)
 	next_button.pressed.connect(_on_next_stage_pressed)
 	retry_button.pressed.connect(_on_retry_pressed)
+	menu_button.pressed.connect(_on_menu_pressed)
+	map_pool_btn.pressed.connect(_on_map_selected.bind(StageGenerator.MapMode.POOLROOMS))
+	map_ice_btn.pressed.connect(_on_map_selected.bind(StageGenerator.MapMode.ICE_SLIDE))
+	map_dark_btn.pressed.connect(_on_map_selected.bind(StageGenerator.MapMode.DARK_FLASHLIGHT))
+	pw_confirm_btn.pressed.connect(_on_pw_confirm)
+	pw_cancel_btn.pressed.connect(_on_pw_cancel)
+	pw_input.text_submitted.connect(func(_t: String): _on_pw_confirm())
 	touch_controls.look_dragged.connect(player.apply_touch_look)
 	touch_controls.jump_pressed.connect(player.trigger_jump)
 	touch_controls.throw_pressed.connect(player.trigger_throw)
 
+	_load_unlock_state()
+	_update_map_selector_ui()
 	await _load_stage(1, false)
 	await _prewarm_shaders()
+
+
+func _load_unlock_state() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://unlock.cfg") == OK:
+		_follower_unlocked = bool(cfg.get_value("follower", "unlocked", false))
+
+
+func _save_unlock_state() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("follower", "unlocked", true)
+	cfg.save("user://unlock.cfg")
+
+
+func _on_map_selected(mode: int) -> void:
+	if mode != StageGenerator.MapMode.POOLROOMS and not _follower_unlocked:
+		_pending_map_mode = mode
+		pw_input.text = ""
+		pw_error.visible = false
+		pw_panel.visible = true
+		pw_input.grab_focus()
+		return
+	if current_map_mode == mode:
+		return
+	current_map_mode = mode
+	_update_map_selector_ui()
+	await _load_stage(1, false)
+
+
+func _on_pw_confirm() -> void:
+	var raw: String = pw_input.text.strip_edges().replace(" ", "").to_lower()
+	if raw == "수달미워하지마" or raw == "tnekfaldnjgkwlak":
+		_follower_unlocked = true
+		_save_unlock_state()
+		pw_panel.visible = false
+		pw_error.visible = false
+		current_map_mode = _pending_map_mode
+		_update_map_selector_ui()
+		await _load_stage(1, false)
+	else:
+		pw_error.visible = true
+
+
+func _on_pw_cancel() -> void:
+	pw_panel.visible = false
+	pw_error.visible = false
+
+
+func _update_map_selector_ui() -> void:
+	map_pool_btn.text = "  기본 풀룸 (무료 개방)"
+	map_ice_btn.text = "  얼음 맵 (해금됨)" if _follower_unlocked else "  [잠김] 얼음 맵 (팔로워 전용)"
+	map_dark_btn.text = "  정전 손전등 (해금됨)" if _follower_unlocked else "  [잠김] 정전 손전등 (팔로워 전용)"
+
+	map_pool_btn.modulate = Color(0.85, 1.0, 0.92, 1.0) if current_map_mode == StageGenerator.MapMode.POOLROOMS else Color(0.62, 0.68, 0.66, 0.85)
+	map_ice_btn.modulate = Color(0.78, 0.95, 1.0, 1.0) if current_map_mode == StageGenerator.MapMode.ICE_SLIDE else Color(0.62, 0.68, 0.66, 0.85)
+	map_dark_btn.modulate = Color(1.0, 0.85, 0.65, 1.0) if current_map_mode == StageGenerator.MapMode.DARK_FLASHLIGHT else Color(0.62, 0.68, 0.66, 0.85)
+
+	if current_map_mode == StageGenerator.MapMode.ICE_SLIDE:
+		map_desc_label.text = "[얼음 맵] 발판 위에서 미끄러집니다! 브레이크와 점프 타이밍을 잘 맞추세요!"
+		start_button.text = "게임 시작 (얼음 맵)"
+	elif current_map_mode == StageGenerator.MapMode.DARK_FLASHLIGHT:
+		map_desc_label.text = "[정전 손전등] 배터리가 닳기 전에 돌멩이(배터리+35%)를 챙기며 탈출하세요!"
+		start_button.text = "게임 시작 (정전 손전등)"
+	else:
+		map_desc_label.text = "[기본 풀룸] 물에 빠지지 말고 돌멩이로 수달을 유인해 탈출하세요!"
+		start_button.text = "게임 시작 (기본 풀룸)"
+
+
+func _on_menu_pressed() -> void:
+	await _load_stage(1, false)
 
 
 func _prewarm_shaders() -> void:
@@ -110,25 +207,38 @@ func _load_stage(stage_num: int, auto_start: bool) -> void:
 	end_panel.visible = false
 
 	# Build stage geometry & monsters
-	var cfg := StageGenerator.build_stage(
+	var cfg: Dictionary = StageGenerator.build_stage(
 		current_stage,
+		current_map_mode,
 		platforms_root,
 		pickups_root,
 		pillars_root,
 		monsters_root,
 		exit_area,
-		world_env
+		world_env,
+		water_surface,
+		dir_light,
+		room_floor_mesh
 	)
 
 	time_limit = cfg.time_limit
 	time_left = time_limit
+	var mode_tag: String = ""
+	if current_map_mode == StageGenerator.MapMode.ICE_SLIDE:
+		mode_tag = "[얼음] "
+	elif current_map_mode == StageGenerator.MapMode.DARK_FLASHLIGHT:
+		mode_tag = "[정전] "
+
 	if current_stage <= MAX_STAGE:
-		stage_label.text = "STAGE %d / %d" % [current_stage, MAX_STAGE]
+		stage_label.text = "%sSTAGE %d / %d" % [mode_tag, current_stage, MAX_STAGE]
 	else:
-		stage_label.text = "무한모드 STAGE %d" % current_stage
+		stage_label.text = "%s무한모드 STAGE %d" % [mode_tag, current_stage]
 	_update_timer_display()
 
 	player.reset_for_stage(cfg.starting_pebbles)
+	player.ice_mode = (current_map_mode == StageGenerator.MapMode.ICE_SLIDE)
+	player.battery_drain_per_sec = cfg.battery_drain
+	player.set_flashlight_enabled(current_map_mode == StageGenerator.MapMode.DARK_FLASHLIGHT)
 	player.set_controls_enabled(false)
 
 	_monsters = cfg.monsters
@@ -144,8 +254,8 @@ func _load_stage(stage_num: int, auto_start: bool) -> void:
 	if nav_region and nav_region.navigation_mesh:
 		for child in nav_region.get_children():
 			child.add_to_group("nav_geo")
-		nav_region.navigation_mesh.source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
-		nav_region.navigation_mesh.source_geometry_group_name = &"nav_geo"
+		nav_region.navigation_mesh.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
+		nav_region.navigation_mesh.geometry_source_group_name = &"nav_geo"
 		nav_region.bake_navigation_mesh(false)
 
 	if auto_start:
@@ -188,8 +298,10 @@ func _process(delta: float) -> void:
 func _start_game() -> void:
 	state = GameState.PLAYING
 	start_panel.visible = false
+	pw_panel.visible = false
 	end_panel.visible = false
 	hud_root.visible = true
+	battery_label.visible = (current_map_mode == StageGenerator.MapMode.DARK_FLASHLIGHT)
 	touch_controls.reset_inputs()
 	touch_controls.visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	player.set_controls_enabled(true)
@@ -220,6 +332,19 @@ func _update_timer_display() -> void:
 
 func _on_pebbles_changed(count: int) -> void:
 	pebble_count_label.text = str(count)
+
+
+func _on_battery_changed(percent: float) -> void:
+	var pct: int = int(ceil(percent))
+	if pct <= 0:
+		battery_label.text = "배터리 방전!"
+		battery_label.add_theme_color_override("font_color", Color(1.0, 0.2, 0.2, 1.0))
+	elif pct <= 25:
+		battery_label.text = "배터리 위험! %d%%" % pct
+		battery_label.add_theme_color_override("font_color", Color(1.0, 0.32, 0.28, 1.0))
+	else:
+		battery_label.text = "배터리 %d%%" % pct
+		battery_label.add_theme_color_override("font_color", Color(0.95, 0.98, 0.72, 1.0))
 
 
 func _on_chase_state_changed(chasing: bool, monster_node: CharacterBody3D) -> void:
@@ -260,6 +385,7 @@ func _on_catch_started(_exec_type: int, monster_node: CharacterBody3D) -> void:
 	touch_controls.visible = false
 	touch_controls.reset_inputs()
 	timer_label.visible = false
+	battery_label.visible = false
 	stage_label.visible = false
 	chase_label.visible = false
 	player.start_execution_camera(monster_node.global_position)

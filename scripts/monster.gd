@@ -144,7 +144,7 @@ func set_active(is_active: bool) -> void:
 func _set_nav_target(pos: Vector3) -> void:
 	var raw := Vector3(pos.x, global_position.y, pos.z)
 	var nav_map := nav_agent.get_navigation_map()
-	if nav_map.is_valid():
+	if nav_map.is_valid() and NavigationServer3D.map_get_iteration_id(nav_map) > 0:
 		_target_pos = NavigationServer3D.map_get_closest_point(nav_map, raw)
 	else:
 		_target_pos = raw
