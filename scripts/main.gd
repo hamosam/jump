@@ -140,7 +140,7 @@ func _on_pw_cancel() -> void:
 
 
 func _update_map_selector_ui() -> void:
-	map_pool_btn.text = "  기본 풀룸 (무료 개방)"
+	map_pool_btn.text = "  기본 풀룸"
 	map_ice_btn.text = "  얼음 맵 (해금됨)" if _follower_unlocked else "  [잠김] 얼음 맵 (팔로워 전용)"
 	map_dark_btn.text = "  정전 손전등 (해금됨)" if _follower_unlocked else "  [잠김] 정전 손전등 (팔로워 전용)"
 

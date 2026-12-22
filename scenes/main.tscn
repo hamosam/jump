@@ -518,7 +518,7 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 action_mode = 0
 theme_override_font_sizes/font_size = 16
-text = "기본 풀룸 (무료 개방)"
+text = "기본 풀룸"
 alignment = 0
 
 [node name="MapIceBtn" type="Button" parent="CanvasLayer/StartPanel/VBox/MapSelector"]
