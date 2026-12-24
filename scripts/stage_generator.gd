@@ -17,7 +17,7 @@ static func get_stage_config(stage: int) -> Dictionary:
 	if s <= 10:
 		return {
 			"stage": s,
-			"steps": 10 + s, # 11 steps in Stage 1 -> 20 steps in Stage 10
+			"steps": mini(18, 10 + s), # 11 steps in Stage 1 -> capped at 18 so exit stays inside WallFront (-140)
 			"tile_size": lerpf(2.5, 1.65, (s - 1) / 9.0),
 			"step_z_gap": lerpf(5.0, 5.9, (s - 1) / 9.0),
 			"lateral_range": lerpf(2.2, 3.8, (s - 1) / 9.0),
@@ -41,7 +41,7 @@ static func get_stage_config(stage: int) -> Dictionary:
 	var extra := s - 10
 	return {
 		"stage": s,
-		"steps": mini(21, 20 + int(extra / 3)),
+		"steps": 18, # Capped at 18 so exit always stays inside WallFront (-140)
 		"tile_size": maxf(1.45, 1.65 - extra * 0.025),
 		"step_z_gap": minf(6.1, 5.9 + extra * 0.03),
 		"lateral_range": minf(4.4, 3.8 + extra * 0.1),
