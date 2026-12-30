@@ -4,6 +4,7 @@ enum GameState { READY, PLAYING, GAME_OVER, VICTORY }
 
 const MAX_STAGE: int = 10
 const FOLLOWER_PASSWORD: String = "6472"
+const PW_DEBOUNCE_MS: int = 250
 const SPLASH_PARTICLES = preload("res://scenes/splash_particles.tscn")
 const PEBBLE_SCENE = preload("res://scenes/pebble.tscn")
 
@@ -20,6 +21,8 @@ var _audio_prewarmed: bool = false
 var _follower_unlocked: bool = false
 var _pending_map_mode: int = StageGenerator.MapMode.POOLROOMS
 var _pw_buffer: String = ""
+var _pw_last_key: String = ""
+var _pw_last_time_ms: int = 0
 
 @onready var world_env: WorldEnvironment = $WorldEnvironment
 @onready var dir_light: DirectionalLight3D = $DirectionalLight3D
@@ -126,6 +129,8 @@ func _on_map_selected(mode: int) -> void:
 	if mode != StageGenerator.MapMode.POOLROOMS and not _follower_unlocked:
 		_pending_map_mode = mode
 		_pw_buffer = ""
+		_pw_last_key = ""
+		_pw_last_time_ms = 0
 		_update_pw_display()
 		pw_error.visible = false
 		pw_panel.visible = true
@@ -137,7 +142,18 @@ func _on_map_selected(mode: int) -> void:
 	await _load_stage(1, false)
 
 
+func _is_pw_duplicate(key_id: String) -> bool:
+	var now: int = Time.get_ticks_msec()
+	if key_id == _pw_last_key and (now - _pw_last_time_ms) < PW_DEBOUNCE_MS:
+		return true
+	_pw_last_key = key_id
+	_pw_last_time_ms = now
+	return false
+
+
 func _pw_append_digit(digit: String) -> void:
+	if _is_pw_duplicate(digit):
+		return
 	if _pw_buffer.length() >= FOLLOWER_PASSWORD.length():
 		return
 	_pw_buffer += digit
@@ -146,6 +162,8 @@ func _pw_append_digit(digit: String) -> void:
 
 
 func _pw_backspace() -> void:
+	if _is_pw_duplicate("BACK"):
+		return
 	if _pw_buffer.is_empty():
 		return
 	_pw_buffer = _pw_buffer.substr(0, _pw_buffer.length() - 1)
@@ -154,6 +172,8 @@ func _pw_backspace() -> void:
 
 
 func _pw_clear() -> void:
+	if _is_pw_duplicate("CLEAR"):
+		return
 	_pw_buffer = ""
 	pw_error.visible = false
 	_update_pw_display()
